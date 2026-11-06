@@ -20,4 +20,34 @@ export function score(l, p) {
   s += p.must.length ? Math.round((10 * (p.must.length - miss.length)) / p.must.length) : 10;
   if (miss.length) why.push("missing " + miss.join(", "));
   return { s, why };
+}export const STATUS = {
+  pending: ["Pending review", "s-pending"],
+  approved: ["Live", "s-ok"],
+  rejected: ["Rejected", "s-bad"],
+  changes_requested: ["Changes requested", "s-warn"],
+  rented: ["Rented", "s-rented"],
+};
+
+export const directionsUrl = (lat, lng) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+
+// Approximate mode: shift the point 300 to 600 m in a random direction.
+// The exact point is never saved.
+export function fuzz(lat, lng) {
+  const dist = 300 + Math.random() * 300;
+  const ang = Math.random() * 2 * Math.PI;
+  const dLat = (dist * Math.cos(ang)) / 111320;
+  const dLng = (dist * Math.sin(ang)) / (111320 * Math.cos((lat * Math.PI) / 180));
+  return { lat: +(lat + dLat).toFixed(4), lng: +(lng + dLng).toFixed(4) };
+}
+export const REPORT_REASONS = [
+  "Scam or fake listing", "Wrong price or details", "Already rented",
+  "Photos don’t match", "Abusive or inappropriate", "Other",
+];
+// Turns 024 123 4567 or +233241234567 into 233241234567 for wa.me links
+export function waNumber(n) {
+  const d = String(n).replace(/\D/g, "");
+  if (d.startsWith("233")) return d;
+  if (d.startsWith("0")) return "233" + d.slice(1);
+  return d;
 }

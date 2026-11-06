@@ -1,61 +1,202 @@
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { db } from "../firebase";
-import { AREAS, AMENITIES, cedi, mapsUrl, score } from "../constants";
+import { useAuth } from "../context/AuthContext";
+      import { AREAS, AMENITIES, cedi, mapsUrl, directionsUrl, score } from "../constants";
+
+import { videoSrc, videoThumb } from "../upload";
+
+   import WhatsAppBtn from "../components/WhatsAppBtn";
+
+const REPORT_REASONS = ["Misleading information", "Scam or fraud", "Inappropriate content", "Other"];
 
 export default function Tenant() {
+  const { user, profile } = useAuth();
+  const [tab, setTab] = useState("browse");
   const [listings, setListings] = useState([]);
+  const [savedIds, setSavedIds] = useState([]);
+  const [inquiries, setInquiries] = useState([]);
   const [p, setP] = useState({ budget: 3000, area: "", beds: 1, furnished: "any", must: [] });
   const [byMatch, setByMatch] = useState(false);
   const [openId, setOpenId] = useState(null);
+  const [msg, setMsg] = useState("Hello, is this still available?");
   const set = (k, v) => setP((o) => ({ ...o, [k]: v }));
+     const [verified, setVerified] = useState([]);
+   const [reporting, setReporting] = useState(null);
+  const [rep, setRep] = useState({ reason: REPORT_REASONS[0], details: "" });
 
   useEffect(() => {
-    const q = query(collection(db, "listings"), where("status", "==", "approved"));
-    return onSnapshot(q, (snap) => setListings(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (e) => console.error(e));
-  }, []);
+    const u1 = onSnapshot(query(collection(db, "listings"), where("status", "==", "approved")),
+      (s) => setListings(s.docs.map((d) => ({ id: d.id, ...d.data() }))), console.error);
+    const u2 = onSnapshot(collection(db, "users", user.uid, "saved"),
+      (s) => setSavedIds(s.docs.map((d) => d.id)), console.error);
+    const u3 = onSnapshot(query(collection(db, "inquiries"), where("tenantId", "==", user.uid)),
+      (s) => setInquiries(s.docs.map((d) => ({ id: d.id, ...d.data() }))), console.error);
+    const u4 = onSnapshot(collection(db, "verified"), (s) => setVerified(s.docs.map((d) => d.id)), console.error);
+    return () => { u1(); u2(); u3(); u4(); };
+  }, [user.uid]);
+
+  async function sendReport(l) {
+     try {
+       await addDoc(collection(db, "reports"), {
+         listingId: l.id, listingTitle: l.title, ownerId: l.ownerId,
+         reporterId: user.uid, reporterName: profile.name,
+         reason: rep.reason, details: rep.details.trim(),
+         status: "open", createdAt: serverTimestamp(),
+       });
+       setReporting(null);
+       setRep({ reason: REPORT_REASONS[0], details: "" });
+       alert("Thanks. Our team will review this listing.");
+     } catch (e) { alert(e.message); }
+  }
 
   const rows = useMemo(() => {
     const r = listings.map((l) => ({ l, m: score(l, p) }));
     return byMatch ? r.sort((a, b) => b.m.s - a.m.s) : r;
   }, [listings, p, byMatch]);
 
-  return (
-    <div>
-      <h2>Find a place</h2>
-      <div style={{ display: "grid", gap: 8, maxWidth: 420 }}>
-        <label>Max budget (GH₵) <input type="number" value={p.budget} onChange={(e) => set("budget", +e.target.value || 0)} /></label>
-        <label>Area <select value={p.area} onChange={(e) => set("area", e.target.value)}><option value="">Any</option>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></label>
-        <label>Min bedrooms <select value={p.beds} onChange={(e) => set("beds", +e.target.value)}>{[1,2,3,4].map((n) => <option key={n}>{n}</option>)}</select></label>
-        <label>Furnishing <select value={p.furnished} onChange={(e) => set("furnished", e.target.value)}><option value="any">Any</option><option value="yes">Furnished</option><option value="no">Unfurnished</option></select></label>
-        <div>{AMENITIES.map((a) => (
-          <label key={a} style={{ marginRight: 10, display: "inline-block" }}>
-            <input type="checkbox" checked={p.must.includes(a)}
-              onChange={() => set("must", p.must.includes(a) ? p.must.filter((x) => x !== a) : [...p.must, a])} /> {a}
-          </label>))}</div>
-        <button onClick={() => setByMatch(!byMatch)}>{byMatch ? "✓ Sorted by match" : "Find my match"}</button>
-      </div>
+  const toggleSave = (id) => {
+    const ref = doc(db, "users", user.uid, "saved", id);
+    return savedIds.includes(id) ? deleteDoc(ref) : setDoc(ref, { savedAt: serverTimestamp() });
+  };
 
-      <p>{rows.length} listings</p>
-      {rows.length === 0 && <p>No approved listings yet.</p>}
-      {rows.map(({ l, m }) => (
-        <div key={l.id} style={{ border: "1px solid #888", padding: 10, margin: "8px 0", maxWidth: 420 }}>
-          <b>{l.title}</b> {byMatch && <b style={{ float: "right" }}>{m.s}%</b>}<br />
-          📍 {l.area} · {cedi(l.price)}/mo · {l.beds} bed · {l.baths} bath
-          {byMatch && m.why.length > 0 && <div><small>Note: {m.why.join("; ")}</small></div>}
-          <div><button onClick={() => setOpenId(openId === l.id ? null : l.id)}>{openId === l.id ? "Hide" : "View"}</button></div>
-          {openId === l.id && (
-            <div style={{ marginTop: 8 }}>
-              <a href={mapsUrl(l.area)} target="_blank" rel="noopener">Open {l.area} in Maps</a>
+  async function sendInquiry(l) {
+    try {
+      await addDoc(collection(db, "inquiries"), {
+        listingId: l.id, listingTitle: l.title, ownerId: l.ownerId,
+        tenantId: user.uid, tenantName: profile.name, message: msg,
+        reply: "", status: "new", createdAt: serverTimestamp(),
+      });
+      setTab("inq");
+    } catch (e) { alert(e.message); }
+  }
+
+    const card = (l, m) => {
+    const sent = inquiries.some((i) => i.listingId === l.id);
+    const open = openId === l.id;
+    return (
+      <article className="listing" key={l.id}>
+        <div className="photo">
+          {l.photos?.[0] ? <img src={l.photos[0]} alt={l.title} loading="lazy" /> : <span>🏠</span>}
+          {m && <span className="badge">{m.s}% match</span>}
+          {l.video && <span className="badge" style={{ top: "auto", bottom: 10 }}>🎬 Video</span>}
+          <button className="heart" aria-label="Save listing" onClick={() => toggleSave(l.id)}>
+            {savedIds.includes(l.id) ? "❤️" : "🤍"}
+          </button>
+        </div>
+        <div className="body">
+          <div className="price">{cedi(l.price)}<small>/month</small></div>
+             {l.advanceMonths > 0 && <small>Pay upfront: <b>{cedi(l.price * l.advanceMonths)}</b> ({l.advanceMonths} month{l.advanceMonths > 1 ? "s" : ""} advance)</small>}
+          <h3>{l.title}</h3>
+          <p className="muted" style={{ margin: 0 }}>📍 {l.area} · {l.beds} bed · {l.baths} bath</p>
+          <div className="chips">
+               {verified.includes(l.ownerId) && <span className="chip">✔ Verified landlord</span>}
+            {l.amenities.slice(0, 4).map((a) => <span key={a} className="chip">{a}</span>)}</div>
+          {m && m.why.length > 0 && <small>Note: {m.why.join("; ")}</small>}
+          <button className="primary full" onClick={() => setOpenId(open ? null : l.id)}>{open ? "Hide details" : "View details"}</button>
+          {open && (
+            <div className="stack panel">
+              {l.video && (
+  <video
+    controls
+    preload="none"
+    poster={videoThumb(l.video)}
+    src={videoSrc(l.video)}
+    style={{ width: "100%", borderRadius: 8 }}
+  />
+)}
+              {l.photos?.slice(1).map((u) => <img key={u} src={u} alt="" loading="lazy" style={{ width: "100%", borderRadius: 8 }} />)}
+                 <div className="panel stack">
+     <b>📍 {l.area}, Accra</b>
+     <small>{l.lat == null ? "Area only" : l.locationMode === "approximate"
+       ? "Approximate area. Ask the landlord for the exact address."
+       : "Exact property location"}</small>
+     <a className="btnlink" href={l.lat != null ? directionsUrl(l.lat, l.lng) : mapsUrl(l.area)} target="_blank" rel="noopener">Get directions</a>
+   </div>
               <p>{l.furnished ? "Furnished" : "Unfurnished"} · {l.amenities.join(", ") || "No amenities listed"}</p>
               <p>Terms: {l.terms}{l.availableFrom && `, available ${l.availableFrom}`}</p>
               {l.rules && <p>Rules: {l.rules}</p>}
-              <p>Landlord: {l.ownerName}</p>
+              <p className="muted">Landlord: {l.ownerName}{verified.includes(l.ownerId) && " ✔ verified"}</p>
+
+                {sent ? (
+     <>
+        <a href={`https://wa.me/?text=${encodeURIComponent(`${l.title} in ${l.area}, ${cedi(l.price)}/month. ${window.location.origin}`)}`} target="_blank" rel="noopener">↗ Share on WhatsApp</a>
+       <b>Inquiry sent. Check “My inquiries”.</b>
+       <WhatsAppBtn ownerId={l.ownerId} title={l.title} area={l.area} />
+     </>
+   ) : (
+                <>
+                  <textarea rows="2" value={msg} onChange={(e) => setMsg(e.target.value)} />
+                  <button className="primary" onClick={() => sendInquiry(l)}>Contact landlord</button>
+                </>
+              )}
             </div>
           )}
+             {reporting === l.id ? (
+     <div className="stack note">
+       <select value={rep.reason} onChange={(e) => setRep({ ...rep, reason: e.target.value })}>
+         {REPORT_REASONS.map((r) => <option key={r}>{r}</option>)}
+       </select>
+       <textarea rows="2" placeholder="What’s wrong? (optional)" value={rep.details}
+         onChange={(e) => setRep({ ...rep, details: e.target.value })} />
+       <div className="row2">
+         <button className="primary" onClick={() => sendReport(l)}>Send report</button>
+         <button onClick={() => setReporting(null)}>Cancel</button>
+       </div>
+     </div>
+   ) : <button className="link" onClick={() => setReporting(l.id)}>🚩 Report this listing</button>}
         </div>
-      ))}
-    </div>
-  );
+      </article>
+    );
+  };
+
+  return (<>
+  <div className="tabs">
+  <button className={tab === "browse" ? "on" : ""} onClick={() => setTab("browse")}>Browse</button>
+  <button className={tab === "saved" ? "on" : ""} onClick={() => setTab("saved")}>Saved ({savedIds.length})</button>
+  <button className={tab === "inq" ? "on" : ""} onClick={() => setTab("inq")}>My inquiries ({inquiries.length})</button>
+</div>
+
+      {tab === "browse" && (
+        <>
+          <div style={{ display: "grid", gap: 8, maxWidth: 420 }}>
+            <label>Max budget (GH₵) <input type="number" value={p.budget} onChange={(e) => set("budget", +e.target.value || 0)} /></label>
+            <label>Area <select value={p.area} onChange={(e) => set("area", e.target.value)}><option value="">Any</option>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></label>
+            <label>Min bedrooms <select value={p.beds} onChange={(e) => set("beds", +e.target.value)}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
+            <label>Furnishing <select value={p.furnished} onChange={(e) => set("furnished", e.target.value)}><option value="any">Any</option><option value="yes">Furnished</option><option value="no">Unfurnished</option></select></label>
+            <div>{AMENITIES.map((a) => (
+              <label key={a} style={{ marginRight: 10, display: "inline-block" }}>
+                <input type="checkbox" checked={p.must.includes(a)}
+                  onChange={() => set("must", p.must.includes(a) ? p.must.filter((x) => x !== a) : [...p.must, a])} /> {a}
+              </label>))}</div>
+            <button onClick={() => setByMatch(!byMatch)}>{byMatch ? "✓ Sorted by match" : "Find my match"}</button>
+          </div>
+          <p>{rows.length} listings</p>
+          {rows.length === 0 && <p>No approved listings yet.</p>}
+            <div className="grid">{rows.map(({ l, m }) => card(l, byMatch ? m : null))}</div>
+        </>
+      )}
+
+      {tab === "saved" && (
+        savedIds.length === 0 ? (
+          <p>Nothing saved yet. Tap Save on a listing.</p>
+        ) : (
+          <div className="grid">{listings.filter((l) => savedIds.includes(l.id)).map((l) => card(l, null))}</div>
+        )
+      )}
+
+      {tab === "inq" && (
+        inquiries.length === 0 ? (
+          <p>No inquiries yet.</p>
+        ) : (
+          inquiries.map((i) => (
+            <div key={i.id} className="card">
+              <b>{i.listingTitle}</b> · {i.status === "replied" ? "Replied" : "Waiting"}<br />
+              You: {i.message}<br />
+              {i.reply && <span><b>Landlord:</b> {i.reply}</span>}
+            </div>
+          ))
+        )
+      )}
+  </>);
 }
