@@ -110,3 +110,6 @@ img, video { max-width: 100%; display: block; }
   .topbar { padding: 10px 12px; }
   .topbar .brand { font-size: 15px; }
 }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.count { background: var(--gold); color: #241a00; border-radius: 99px; padding: 0 7px; font-size: 12px; font-weight: 700; margin-left: 6px; }
+.sect { margin: 6px 0 0; font-family: "Bricolage Grotesque", sans-serif; font-size: 16px; }
