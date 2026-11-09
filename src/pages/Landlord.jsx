@@ -8,6 +8,7 @@ import LocationPicker from "../components/LocationPicker";
 import VerifyCard from "../components/VerifyCard";
 import ContactCard from "../components/ContactCard";
 import Inbox from "./Inbox";
+import { useToast } from "../components/Toast";
 
 const empty = { title: "", area: AREAS[0], price: "", beds: 1, baths: 1, furnished: false,
   terms: "1 year advance", advanceMonths: 12, availableFrom: "", rules: "",
@@ -15,6 +16,7 @@ const empty = { title: "", area: AREAS[0], price: "", beds: 1, baths: 1, furnish
 
 export default function Landlord() {
   const { user, profile } = useAuth();
+  const toast = useToast();
   const [tab, setTab] = useState("listings");
   const [showForm, setShowForm] = useState(false);
   const [mine, setMine] = useState([]);
@@ -27,6 +29,12 @@ export default function Landlord() {
   const [busy, setBusy] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
+  const toggle = (a) => setF((o) => ({
+    ...o,
+    amenities: o.amenities.includes(a)
+      ? o.amenities.filter((x) => x !== a)
+      : [...o.amenities, a],
+  }));
 
   useEffect(() => {
     const u1 = onSnapshot(query(collection(db, "listings"), where("ownerId", "==", user.uid)),
@@ -69,16 +77,21 @@ export default function Landlord() {
       const videoUrl = video ? await uploadVideo(video) : editing?.video || "";
       const data = { ...f, price: Number(f.price), photos, video: videoUrl, ...coords,
         status: "pending", reviewNote: "", updatedAt: serverTimestamp() };
+          const wasEditing = !!editing;
       if (editing) await updateDoc(doc(db, "listings", editing.id), data);
       else await addDoc(collection(db, "listings"), { ...data, ownerId: user.uid, ownerName: profile.name, createdAt: serverTimestamp() });
       closeForm();
+      toast(wasEditing ? "Updated. Sent for review." : "Listing submitted for review.");
     } catch (err) { alert(err.message); }
     setBusy(false);
   }
-
-  const setStatus = (l, status) => updateDoc(doc(db, "listings", l.id), { status, updatedAt: serverTimestamp() });
-  const toggle = (a) => set("amenities", f.amenities.includes(a) ? f.amenities.filter((x) => x !== a) : [...f.amenities, a]);
-
+const setStatus = async (l, status) => {
+  try {
+    await updateDoc(doc(db, "listings", l.id), { status, updatedAt: serverTimestamp() });
+    toast(status === "rented" ? "Marked as rented" : "Marked as available");
+  } catch (e) { alert(e.message); }
+};
+  
   return (
     <div>
       <div className="tiles" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
@@ -189,7 +202,7 @@ export default function Landlord() {
                       <button onClick={() => startEdit(l)}>Edit</button>
                       {l.status === "approved" && <button onClick={() => setStatus(l, "rented")}>Mark rented</button>}
                       {l.status === "rented" && <button onClick={() => setStatus(l, "approved")}>Mark available</button>}
-                      <button onClick={() => window.confirm("Delete this listing?") && deleteDoc(doc(db, "listings", l.id))}>Delete</button>
+                      <button onClick={() => window.confirm("Delete this listing?") && deleteDoc(doc(db, "listings", l.id)).then(() => toast("Listing deleted."))}>Delete</button>
                     </div>
                   </div>
                 );

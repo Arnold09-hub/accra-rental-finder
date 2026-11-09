@@ -3,9 +3,11 @@ import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import { waNumber } from "../constants";
+import { useToast } from "./Toast";
 
 export default function ContactCard() {
   const { user } = useAuth();
+  const toast = useToast();
   const [saved, setSaved] = useState(undefined);
   const [num, setNum] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,6 +23,7 @@ export default function ContactCard() {
     try { await setDoc(doc(db, "contacts", user.uid), { whatsapp: n }); }
     catch (err) { alert(err.message); }
     setBusy(false);
+    toast("WhatsApp number saved.");
   }
 
   if (saved === undefined) return null;
