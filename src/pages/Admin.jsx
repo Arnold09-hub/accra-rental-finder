@@ -98,6 +98,7 @@ function ListingItem({ l, me }) {
       {l.photos?.[0] && <img src={l.photos[0]} alt={l.title} />}
       <b>{l.title}</b> <span className={`status ${st[1]}`}>{st[0]}</span><br />
       <small>{l.area} · {cedi(l.price)}/mo · {l.ownerName} · {l.locationMode || "no"} pin</small>
+      <br /><small>Listed by: {l.listedBy || "owner"}{l.listedBy === "agent" && (l.ownerPermission ? " · says they have owner permission" : "")}{typeof l.agentFeeMonths === "number" && l.agentFeeMonths > 0 && ` · agent fee ${l.agentFeeMonths} month(s)`}</small>
       <p><a href={l.lat != null ? directionsUrl(l.lat, l.lng) : mapsUrl(l.area)} target="_blank" rel="noopener">Check location</a></p>
       {l.reviewNote && <div className="note"><b>Last note:</b> {l.reviewNote}</div>}
       <textarea rows="2" placeholder="Reason (required to reject, request changes or take down)"

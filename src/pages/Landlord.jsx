@@ -2,17 +2,18 @@ import { useEffect, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
-import { AREAS, AMENITIES, STATUS, cedi, fuzz } from "../constants";
+import { AREAS, AMENITIES, AGENT_FEES, LISTED_BY, STATUS, cedi, fuzz, listedByLabel } from "../constants";
 import { uploadImage, uploadVideo } from "../upload";
 import LocationPicker from "../components/LocationPicker";
 import VerifyCard from "../components/VerifyCard";
 import ContactCard from "../components/ContactCard";
-import Inbox from "./Inbox";
 import { useToast } from "../components/Toast";
+import Inbox from "./Inbox";
 
 const empty = { title: "", area: AREAS[0], price: "", beds: 1, baths: 1, furnished: false,
   terms: "1 year advance", advanceMonths: 12, availableFrom: "", rules: "",
-  amenities: [], locationMode: "exact" };
+  amenities: [], locationMode: "exact",
+  listedBy: "owner", agentFeeMonths: 0, ownerPermission: false };
 
 export default function Landlord() {
   const { user, profile } = useAuth();
@@ -29,12 +30,6 @@ export default function Landlord() {
   const [busy, setBusy] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
-  const toggle = (a) => setF((o) => ({
-    ...o,
-    amenities: o.amenities.includes(a)
-      ? o.amenities.filter((x) => x !== a)
-      : [...o.amenities, a],
-  }));
 
   useEffect(() => {
     const u1 = onSnapshot(query(collection(db, "listings"), where("ownerId", "==", user.uid)),
@@ -63,8 +58,17 @@ export default function Landlord() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function changeListedBy(v) {
+    setF((o) => ({ ...o, listedBy: v,
+      agentFeeMonths: v === "owner" ? 0 : o.agentFeeMonths,
+      ownerPermission: v === "agent" ? o.ownerPermission : false }));
+  }
+
   async function submit(e) {
     e.preventDefault();
+    if (f.listedBy === "agent" && !f.ownerPermission)
+      return alert("Please confirm you have the owner’s permission to list this property.");
+
     let coords;
     if (pinned) coords = f.locationMode === "exact" ? pinned : fuzz(pinned.lat, pinned.lng);
     else if (editing?.lat != null && editing.locationMode === f.locationMode) coords = { lat: editing.lat, lng: editing.lng };
@@ -77,7 +81,7 @@ export default function Landlord() {
       const videoUrl = video ? await uploadVideo(video) : editing?.video || "";
       const data = { ...f, price: Number(f.price), photos, video: videoUrl, ...coords,
         status: "pending", reviewNote: "", updatedAt: serverTimestamp() };
-          const wasEditing = !!editing;
+      const wasEditing = !!editing;
       if (editing) await updateDoc(doc(db, "listings", editing.id), data);
       else await addDoc(collection(db, "listings"), { ...data, ownerId: user.uid, ownerName: profile.name, createdAt: serverTimestamp() });
       closeForm();
@@ -85,13 +89,22 @@ export default function Landlord() {
     } catch (err) { alert(err.message); }
     setBusy(false);
   }
-const setStatus = async (l, status) => {
-  try {
-    await updateDoc(doc(db, "listings", l.id), { status, updatedAt: serverTimestamp() });
-    toast(status === "rented" ? "Marked as rented" : "Marked as available");
-  } catch (e) { alert(e.message); }
-};
-  
+
+  const setStatus = async (l, status) => {
+    try {
+      await updateDoc(doc(db, "listings", l.id), { status, updatedAt: serverTimestamp() });
+      toast(status === "rented" ? "Marked as rented" : "Marked as available");
+    } catch (e) { alert(e.message); }
+  };
+
+  const remove = async (l) => {
+    if (!window.confirm("Delete this listing?")) return;
+    try { await deleteDoc(doc(db, "listings", l.id)); toast("Listing deleted"); }
+    catch (e) { alert(e.message); }
+  };
+
+  const toggle = (a) => set("amenities", f.amenities.includes(a) ? f.amenities.filter((x) => x !== a) : [...f.amenities, a]);
+
   return (
     <div>
       <div className="tiles" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
@@ -129,6 +142,27 @@ const setStatus = async (l, status) => {
                 <label>Bedrooms<select value={f.beds} onChange={(e) => set("beds", +e.target.value)}>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></label>
                 <label>Bathrooms<select value={f.baths} onChange={(e) => set("baths", +e.target.value)}>{[1, 2, 3].map((n) => <option key={n}>{n}</option>)}</select></label>
               </div>
+
+              <h3 className="sect">Who is listing?</h3>
+              <label>Listed by
+                <select value={f.listedBy} onChange={(e) => changeListedBy(e.target.value)}>
+                  {LISTED_BY.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </label>
+              {f.listedBy !== "owner" && (
+                <label>Agent fee charged to tenant
+                  <select value={f.agentFeeMonths} onChange={(e) => set("agentFeeMonths", +e.target.value)}>
+                    {AGENT_FEES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                  </select>
+                </label>
+              )}
+              {f.listedBy === "agent" && (
+                <label>
+                  <input type="checkbox" checked={f.ownerPermission} onChange={(e) => set("ownerPermission", e.target.checked)} />
+                  I have the owner’s permission to list this property
+                </label>
+              )}
+              {f.listedBy !== "owner" && <small>Fees are shown to tenants up front, so there are no surprises at the door.</small>}
 
               <h3 className="sect">Terms</h3>
               <div className="two">
@@ -194,7 +228,7 @@ const setStatus = async (l, status) => {
                   <div key={l.id} className="card">
                     {l.photos?.[0] && <img src={l.photos[0]} alt={l.title} />}
                     <b>{l.title}</b> <span className={`status ${st[1]}`}>{st[0]}</span><br />
-                    <small>{l.area} · {cedi(l.price)}/mo</small>
+                    <small>{l.area} · {cedi(l.price)}/mo{l.listedBy && ` · ${listedByLabel(l.listedBy)}`}</small>
                     {l.reviewNote && ["rejected", "changes_requested"].includes(l.status) && (
                       <div className="note"><b>Admin note:</b> {l.reviewNote}</div>
                     )}
@@ -202,7 +236,7 @@ const setStatus = async (l, status) => {
                       <button onClick={() => startEdit(l)}>Edit</button>
                       {l.status === "approved" && <button onClick={() => setStatus(l, "rented")}>Mark rented</button>}
                       {l.status === "rented" && <button onClick={() => setStatus(l, "approved")}>Mark available</button>}
-                      <button onClick={() => window.confirm("Delete this listing?") && deleteDoc(doc(db, "listings", l.id)).then(() => toast("Listing deleted."))}>Delete</button>
+                      <button onClick={() => remove(l)}>Delete</button>
                     </div>
                   </div>
                 );

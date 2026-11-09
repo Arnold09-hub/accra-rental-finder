@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
-import { AREAS, AMENITIES, cedi, mapsUrl, directionsUrl, score } from "../constants";
+import { AREAS, AMENITIES, cedi, mapsUrl, directionsUrl, score, listedByLabel, feeLabel } from "../constants";
 import { videoSrc, videoThumb } from "../upload";
 import WhatsAppBtn from "../components/WhatsAppBtn";
 import Icon from "../components/Icon";
@@ -12,21 +12,20 @@ const REPORT_REASONS = ["Misleading information", "Scam or fraud", "Inappropriat
 export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
   const { user, profile } = useAuth();
   const uid = user?.uid;
-  const [showFilters, setShowFilters] = useState(false);
   const [tab, setTab] = useState("browse");
   const [listings, setListings] = useState([]);
   const [savedIds, setSavedIds] = useState([]);
   const [inquiries, setInquiries] = useState([]);
   const [verified, setVerified] = useState([]);
   const [p, setP] = useState({ budget: 3000, area: "", beds: 1, furnished: "any", must: [] });
+  const [noFee, setNoFee] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [byMatch, setByMatch] = useState(false);
   const [openId, setOpenId] = useState(null);
   const [msg, setMsg] = useState("Hello, is this still available?");
   const [reporting, setReporting] = useState(null);
   const [rep, setRep] = useState({ reason: REPORT_REASONS[0], details: "" });
   const set = (k, v) => setP((o) => ({ ...o, [k]: v }));
-  
-  
 
   useEffect(() => {
     const u1 = onSnapshot(query(collection(db, "listings"), where("status", "==", "approved")),
@@ -60,9 +59,10 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
   }
 
   const rows = useMemo(() => {
-    const r = listings.map((l) => ({ l, m: score(l, p) }));
+    const base = noFee ? listings.filter((l) => !(l.agentFeeMonths > 0)) : listings;
+    const r = base.map((l) => ({ l, m: score(l, p) }));
     return byMatch ? r.sort((a, b) => b.m.s - a.m.s) : r;
-  }, [listings, p, byMatch]);
+  }, [listings, p, byMatch, noFee]);
 
   const toggleSave = (id) => {
     if (!uid) return onNeedAuth("Create a free account to save listings.");
@@ -87,6 +87,7 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
     const open = openId === l.id;
     const isVerified = verified.includes(l.ownerId);
     const saved = savedIds.includes(l.id);
+    const hasFeeInfo = typeof l.agentFeeMonths === "number";
     return (
       <article className="listing" key={l.id}>
         <div className="photo">
@@ -104,9 +105,15 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
           {l.advanceMonths > 0 && (
             <small><Icon name="payments" size={16} /> Pay upfront: <b>{cedi(l.price * l.advanceMonths)}</b> ({l.advanceMonths} month{l.advanceMonths > 1 ? "s" : ""} advance)</small>
           )}
+          {hasFeeInfo && (
+            <small>{l.agentFeeMonths > 0
+              ? <>Agent fee: <b>{cedi(Math.round(l.price * l.agentFeeMonths))}</b> ({feeLabel(l.agentFeeMonths).toLowerCase()})</>
+              : <b>No agent fee</b>}</small>
+          )}
           <h3>{l.title}</h3>
           <p className="muted" style={{ margin: 0 }}><Icon name="location_on" size={18} /> {l.area} · {l.beds} bed · {l.baths} bath</p>
           <div className="chips">
+            {l.listedBy && <span className="chip">{listedByLabel(l.listedBy)}</span>}
             {isVerified && <span className="chip"><Icon name="verified" size={14} /> Verified landlord</span>}
             {l.amenities.slice(0, 4).map((a) => <span key={a} className="chip">{a}</span>)}
           </div>
@@ -132,7 +139,7 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
               <p>{l.furnished ? "Furnished" : "Unfurnished"} · {l.amenities.join(", ") || "No amenities listed"}</p>
               <p>Terms: {l.terms}{l.availableFrom && `, available ${l.availableFrom}`}</p>
               {l.rules && <p>Rules: {l.rules}</p>}
-              <p className="muted">Landlord: {l.ownerName}{isVerified && " (verified)"}</p>
+              <p className="muted">Listed by {l.ownerName}{l.listedBy && ` (${listedByLabel(l.listedBy).toLowerCase()})`}{isVerified && ", verified"}</p>
 
               <a href={`https://wa.me/?text=${encodeURIComponent(`${l.title} in ${l.area}, ${cedi(l.price)}/month. ${window.location.origin}`)}`}
                 target="_blank" rel="noopener"><Icon name="ios_share" size={16} /> Share on WhatsApp</a>
@@ -191,33 +198,35 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
 
       {current === "browse" && (
         <>
-         <div className="row2" style={{ marginBottom: 10 }}>
-  <button style={{ flex: 1 }} onClick={() => setShowFilters(!showFilters)}>
-    <Icon name="tune" size={18} /> Filters
-  </button>
-  <button style={{ flex: 1 }} onClick={() => setByMatch(!byMatch)}>
-    {byMatch ? "Sorted by match" : "Find my match"}
-  </button>
-</div>
+          <div className="row2" style={{ marginBottom: 10 }}>
+            <button style={{ flex: 1 }} onClick={() => setShowFilters(!showFilters)}>
+              <Icon name="tune" size={18} /> Filters
+            </button>
+            <button style={{ flex: 1 }} onClick={() => setByMatch(!byMatch)}>
+              {byMatch ? "Sorted by match" : "Find my match"}
+            </button>
+          </div>
 
-{showFilters && (
-  <div className="stack panel">
-    <label>Max budget (GH₵)<input type="number" value={p.budget} onChange={(e) => set("budget", +e.target.value || 0)} /></label>
-    <label>Area<select value={p.area} onChange={(e) => set("area", e.target.value)}><option value="">Any</option>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></label>
-    <label>Min bedrooms<select value={p.beds} onChange={(e) => set("beds", +e.target.value)}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
-    <label>Furnishing<select value={p.furnished} onChange={(e) => set("furnished", e.target.value)}><option value="any">Any</option><option value="yes">Furnished</option><option value="no">Unfurnished</option></select></label>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
-      {AMENITIES.map((a) => (
-        <label key={a}>
-          <input type="checkbox" checked={p.must.includes(a)}
-            onChange={() => set("must", p.must.includes(a) ? p.must.filter((x) => x !== a) : [...p.must, a])} /> {a}
-        </label>
-      ))}
-    </div>
-  </div>
-)}
+          {showFilters && (
+            <div className="stack panel">
+              <label>Max budget (GH₵)<input type="number" value={p.budget} onChange={(e) => set("budget", +e.target.value || 0)} /></label>
+              <label>Area<select value={p.area} onChange={(e) => set("area", e.target.value)}><option value="">Any</option>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></label>
+              <label>Min bedrooms<select value={p.beds} onChange={(e) => set("beds", +e.target.value)}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
+              <label>Furnishing<select value={p.furnished} onChange={(e) => set("furnished", e.target.value)}><option value="any">Any</option><option value="yes">Furnished</option><option value="no">Unfurnished</option></select></label>
+              <label><input type="checkbox" checked={noFee} onChange={(e) => setNoFee(e.target.checked)} /> No agent fee only</label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
+                {AMENITIES.map((a) => (
+                  <label key={a}>
+                    <input type="checkbox" checked={p.must.includes(a)}
+                      onChange={() => set("must", p.must.includes(a) ? p.must.filter((x) => x !== a) : [...p.must, a])} /> {a}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
           <p>{rows.length} listings</p>
-          {rows.length === 0 && <p>No approved listings yet.</p>}
+          {rows.length === 0 && <p>No listings match.</p>}
           <div className="grid">{rows.map(({ l, m }) => card(l, byMatch ? m : null))}</div>
         </>
       )}

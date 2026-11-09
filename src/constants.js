@@ -51,3 +51,22 @@ export function waNumber(n) {
   if (d.startsWith("0")) return "233" + d.slice(1);
   return d;
 }
+export const LISTED_BY = [
+  ["owner", "Owner"],
+  ["manager", "Property manager"],
+  ["agent", "Agent"],
+];
+export const listedByLabel = (v) => (LISTED_BY.find(([k]) => k === v) || [])[1] || "";
+
+export const AGENT_FEES = [
+  [0, "No agent fee"],
+  [0.5, "Half a month"],
+  [1, "1 month"],
+  [2, "2 months"],
+];
+export const feeLabel = (m) => (AGENT_FEES.find(([k]) => k === m) || [])[1] || "";
+
+export const prettyPhone = (n) => {
+  const d = String(n || "");
+  return d.length === 12 ? `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : d ? `+${d}` : "";
+};
