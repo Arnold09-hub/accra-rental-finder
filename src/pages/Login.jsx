@@ -10,9 +10,9 @@ const friendly = {
   "auth/too-many-requests": "Too many attempts. Please wait a bit and try again.",
 };
 
-export default function Login() {
+   export default function Login({ startMode = "login", why = "", onBack }) {
   const { login, signup, resetPassword } = useAuth();
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState(startMode);
   const [f, setF] = useState({ name: "", email: "", password: "", role: "tenant" });
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -44,9 +44,11 @@ export default function Login() {
         <div style={{ position: "absolute", top: 12, right: 12 }}><ThemeToggle /></div>
         <h1>Accra Rental Finder</h1>
         <p>Find a home in Accra without the WhatsApp chase. Search, compare and contact owners directly.</p>
+             {onBack && <button type="button" className="link" style={{ color: "#fff", marginTop: 10 }} onClick={onBack}>← Back to listings</button>}
       </div>
       <form className="auth stack panel" onSubmit={submit}>
         <h2 style={{ margin: 0 }}>{title}</h2>
+        {why && <p className="muted">{why}</p>}
         {mode === "signup" && (
   <>
     <label>Full name<input value={f.name} onChange={(e) => set("name", e.target.value)} required /></label>
