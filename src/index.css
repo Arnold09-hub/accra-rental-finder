@@ -93,3 +93,14 @@ img, video { max-width: 100%; display: block; }
 .role .ic { font-size: 26px; }
 .role small { line-height: 1.3; }
 .trust { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.icon {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal; font-style: normal; line-height: 1;
+  display: inline-block; width: 1em; overflow: hidden;
+  vertical-align: -0.2em; white-space: nowrap; direction: ltr;
+  text-transform: none; letter-spacing: normal;
+  font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; user-select: none;
+}
+.role .icon { margin-bottom: 2px; }
+.role.on .icon { color: var(--pri); }
+.chip .icon { vertical-align: -0.25em; }

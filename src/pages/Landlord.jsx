@@ -9,6 +9,7 @@ import Inbox from "./Inbox";
 import VerifyCard from "../components/VerifyCard";
 import ContactCard from "../components/ContactCard";
 
+
 const empty = { title: "", area: AREAS[0], price: "", beds: 1, baths: 1, furnished: false,
       terms: "1 year advance", advanceMonths: 12,
     rules: "", amenities: [], locationMode: "exact" };

@@ -1,7 +1,8 @@
 import { useState } from "react";
+import Icon from "./components/Icon";
 
 const next = { system: "light", light: "dark", dark: "system" };
-const icon = { system: "🌓", light: "☀️", dark: "🌙" };
+const icon = { system: "brightness_auto", light: "light_mode", dark: "dark_mode" };
 
 export default function ThemeToggle() {
   const [t, setT] = useState(() => localStorage.getItem("theme") || "system");
@@ -17,7 +18,7 @@ export default function ThemeToggle() {
 
   return (
     <button onClick={click} aria-label={`Theme: ${t}`} title={`Theme: ${t}`}>
-      {icon[t]}
+      <Icon name={icon[t]} />
     </button>
   );
 }

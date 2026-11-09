@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { AREAS, AMENITIES, cedi, mapsUrl, directionsUrl, score } from "../constants";
 import { videoSrc, videoThumb } from "../upload";
 import WhatsAppBtn from "../components/WhatsAppBtn";
+import Icon from "../components/Icon";
 
 const REPORT_REASONS = ["Misleading information", "Scam or fraud", "Inappropriate content", "Other"];
 
@@ -82,25 +83,28 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
     const sent = inquiries.some((i) => i.listingId === l.id);
     const open = openId === l.id;
     const isVerified = verified.includes(l.ownerId);
+    const saved = savedIds.includes(l.id);
     return (
       <article className="listing" key={l.id}>
         <div className="photo">
-          {l.photos?.[0] ? <img src={l.photos[0]} alt={l.title} loading="lazy" /> : <span>🏠</span>}
+          {l.photos?.[0]
+            ? <img src={l.photos[0]} alt={l.title} loading="lazy" />
+            : <Icon name="home" size={48} color="var(--muted)" />}
           {m && <span className="badge">{m.s}% match</span>}
-          {l.video && <span className="badge" style={{ top: "auto", bottom: 10 }}>🎬 Video</span>}
+          {l.video && <span className="badge" style={{ top: "auto", bottom: 10 }}><Icon name="videocam" size={16} /> Video</span>}
           <button className="heart" aria-label="Save listing" onClick={() => toggleSave(l.id)}>
-            {savedIds.includes(l.id) ? "❤️" : "🤍"}
+            <Icon name="favorite" fill={saved} color={saved ? "#e0245e" : undefined} />
           </button>
         </div>
         <div className="body">
           <div className="price">{cedi(l.price)}<small>/month</small></div>
           {l.advanceMonths > 0 && (
-            <small>Pay upfront: <b>{cedi(l.price * l.advanceMonths)}</b> ({l.advanceMonths} month{l.advanceMonths > 1 ? "s" : ""} advance)</small>
+            <small><Icon name="payments" size={16} /> Pay upfront: <b>{cedi(l.price * l.advanceMonths)}</b> ({l.advanceMonths} month{l.advanceMonths > 1 ? "s" : ""} advance)</small>
           )}
           <h3>{l.title}</h3>
-          <p className="muted" style={{ margin: 0 }}>📍 {l.area} · {l.beds} bed · {l.baths} bath</p>
+          <p className="muted" style={{ margin: 0 }}><Icon name="location_on" size={18} /> {l.area} · {l.beds} bed · {l.baths} bath</p>
           <div className="chips">
-            {isVerified && <span className="chip">✔ Verified landlord</span>}
+            {isVerified && <span className="chip"><Icon name="verified" size={14} /> Verified landlord</span>}
             {l.amenities.slice(0, 4).map((a) => <span key={a} className="chip">{a}</span>)}
           </div>
           {m && m.why.length > 0 && <small>Note: {m.why.join("; ")}</small>}
@@ -114,19 +118,21 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
               )}
               {l.photos?.slice(1).map((u) => <img key={u} src={u} alt="" loading="lazy" style={{ width: "100%", borderRadius: 8 }} />)}
               <div className="panel stack">
-                <b>📍 {l.area}, Accra</b>
+                <b><Icon name="location_on" size={18} /> {l.area}, Accra</b>
                 <small>{l.lat == null ? "Area only" : l.locationMode === "approximate"
                   ? "Approximate area. Ask the landlord for the exact address."
                   : "Exact property location"}</small>
-                <a className="btnlink" href={l.lat != null ? directionsUrl(l.lat, l.lng) : mapsUrl(l.area)} target="_blank" rel="noopener">Get directions</a>
+                <a className="btnlink" href={l.lat != null ? directionsUrl(l.lat, l.lng) : mapsUrl(l.area)} target="_blank" rel="noopener">
+                  <Icon name="near_me" size={18} /> Get directions
+                </a>
               </div>
               <p>{l.furnished ? "Furnished" : "Unfurnished"} · {l.amenities.join(", ") || "No amenities listed"}</p>
               <p>Terms: {l.terms}{l.availableFrom && `, available ${l.availableFrom}`}</p>
               {l.rules && <p>Rules: {l.rules}</p>}
-              <p className="muted">Landlord: {l.ownerName}{isVerified && " ✔ verified"}</p>
+              <p className="muted">Landlord: {l.ownerName}{isVerified && " (verified)"}</p>
 
               <a href={`https://wa.me/?text=${encodeURIComponent(`${l.title} in ${l.area}, ${cedi(l.price)}/month. ${window.location.origin}`)}`}
-                target="_blank" rel="noopener">↗ Share on WhatsApp</a>
+                target="_blank" rel="noopener"><Icon name="ios_share" size={16} /> Share on WhatsApp</a>
 
               {guest ? (
                 <button className="primary" onClick={() => onNeedAuth("Create a free account to contact this landlord.")}>
@@ -160,7 +166,7 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
             </div>
           ) : (
             <button className="link" onClick={() => (guest ? onNeedAuth("Create a free account to report a listing.") : setReporting(l.id))}>
-              🚩 Report this listing
+              <Icon name="flag" size={16} /> Report this listing
             </button>
           )}
         </div>
@@ -195,7 +201,7 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
                 </label>
               ))}
             </div>
-            <button onClick={() => setByMatch(!byMatch)}>{byMatch ? "✓ Sorted by match" : "Find my match"}</button>
+            <button onClick={() => setByMatch(!byMatch)}>{byMatch ? "Sorted by match" : "Find my match"}</button>
           </div>
           <p>{rows.length} listings</p>
           {rows.length === 0 && <p>No approved listings yet.</p>}
