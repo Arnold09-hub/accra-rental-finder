@@ -1,4 +1,4 @@
-export const AREAS = ["Madina Estate", "East Legon", "Osu", "Adenta", "Dzorwulu", "Kwabenya", "Legon"];
+export const AREAS = ["Madina Estate", "East Legon", "Osu", "Adenta", "Dzorwulu", "Kwabenya", "Ogbojo", "Airport Residential Area", "Labone", "North Ridge", "Cantonments", "Ashaley Botwe", "Spintex Road", "Tema Community 1", "Tema Community 2", "Tema Community 3", "Tema Community 4", "Tema Community 5", "Tema Community 6", "Tema Community 7", "Tema Community 8", "Tema Community 9", "Tema Community 10",];
 export const AMENITIES = ["Parking", "24/7 water", "ECG", "Security", "Fitted kitchen", "Wi-Fi", "Generator"];
 
 export const cedi = (n) => "GH₵" + Number(n).toLocaleString();

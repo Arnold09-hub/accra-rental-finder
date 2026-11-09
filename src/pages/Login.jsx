@@ -48,16 +48,27 @@ export default function Login() {
       <form className="auth stack panel" onSubmit={submit}>
         <h2 style={{ margin: 0 }}>{title}</h2>
         {mode === "signup" && (
-          <>
-            <label>Full name<input value={f.name} onChange={(e) => set("name", e.target.value)} required /></label>
-            <label>I am a
-              <select value={f.role} onChange={(e) => set("role", e.target.value)}>
-                <option value="tenant">Tenant (looking for a place)</option>
-                <option value="landlord">Landlord / agent (listing a property)</option>
-              </select>
-            </label>
-          </>
-        )}
+  <>
+    <label>Full name<input value={f.name} onChange={(e) => set("name", e.target.value)} required /></label>
+    <div>
+      <b style={{ fontSize: 14 }}>I want to join as a…</b>
+      <div className="roles" style={{ marginTop: 8 }}>
+        {[
+          ["tenant", "🔍", "Tenant", "I’m looking for a place to rent."],
+          ["landlord", "🏠", "Landlord", "I’m listing a property (owner, manager or agent)."],
+        ].map(([v, ic, title, desc]) => (
+          <button type="button" key={v} className={"role" + (f.role === v ? " on" : "")}
+            aria-pressed={f.role === v} onClick={() => set("role", v)}>
+            <span className="ic">{ic}</span>
+            <b>{title}</b>
+            <small>{desc}</small>
+            {f.role === v && <span className="chip">Selected</span>}
+          </button>
+        ))}
+      </div>
+    </div>
+  </>
+)}
         <label>Email<input type="email" value={f.email} onChange={(e) => set("email", e.target.value)} required /></label>
         {mode !== "reset" && (
           <label>Password<input type="password" value={f.password} onChange={(e) => set("password", e.target.value)} required minLength={6} /></label>
@@ -67,6 +78,13 @@ export default function Login() {
         <button className="primary full" disabled={busy}>
           {busy ? "Please wait..." : mode === "login" ? "Log in" : mode === "signup" ? "Create account" : "Send reset link"}
         </button>
+        {mode === "signup" && (
+  <ul className="trust">
+    <li>🤝 Connect directly with property owners.</li>
+    <li>✅ Listings are reviewed before they go live.</li>
+    <li>🔒 We never show your email publicly.</li>
+  </ul>
+)}
         <p className="muted" style={{ textAlign: "center", margin: 0 }}>
           {mode === "login" && (<>
             <button type="button" className="link" onClick={() => go("reset")}>Forgot password?</button>
