@@ -7,6 +7,7 @@ import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import { STATUS, cedi, directionsUrl, mapsUrl } from "../constants";
 import { logActivity } from "../activity";
+import { notify } from "../notify";
 
 const byNewest = (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
 const when = (t) => (t?.toDate ? t.toDate().toLocaleString() : "just now");
@@ -70,6 +71,8 @@ function Stats() {
 }
 
 /* ---------- Listings ---------- */
+const NOTE_TITLES = { approved: "Listing approved", changes_requested: "Changes requested", rejected: "Listing not approved" };
+
 function ListingItem({ l, me }) {
   const [note, setNote] = useState("");
   const st = STATUS[l.status] || [l.status, ""];
@@ -82,6 +85,7 @@ function ListingItem({ l, me }) {
       });
       await logActivity(me, `listing_${status}`, { type: "listing", id: l.id, title: l.title }, note.trim());
       setNote("");
+      notify(l.ownerId, `${NOTE_TITLES[status]}: ${l.title}`, note.trim());
     } catch (e) { alert(e.message); }
   }
 
@@ -156,6 +160,7 @@ function ReportItem({ r, me }) {
       await updateDoc(doc(db, "reports", r.id), { status, resolution: note.trim(), resolvedAt: serverTimestamp() });
       await logActivity(me, takeDown ? "report_takedown" : `report_${status}`,
         { type: "report", id: r.id, title: r.listingTitle }, note.trim());
+        notify(r.ownerId, "Listing taken down", `“${r.listingTitle}” was removed after a report. ${note.trim()}`);
     } catch (e) { alert(e.message); }
   }
 
@@ -214,6 +219,7 @@ function VerifyItem({ v, me }) {
       await updateDoc(doc(db, "verifications", v.id), { status: "approved", note: "", reviewedAt: serverTimestamp() });
       await setDoc(doc(db, "verified", v.id), { name: v.name, at: serverTimestamp() });
       await logActivity(me, "landlord_verified", { type: "landlord", id: v.id, title: v.name });
+      notify(v.id, "You’re verified", "Tenants now see a verified badge on your listings.");
     } catch (e) { alert(e.message); }
   }
 
@@ -223,6 +229,7 @@ function VerifyItem({ v, me }) {
       await updateDoc(doc(db, "verifications", v.id), { status: "rejected", note: note.trim(), reviewedAt: serverTimestamp() });
       await deleteDoc(doc(db, "verified", v.id));
       await logActivity(me, "landlord_rejected", { type: "landlord", id: v.id, title: v.name }, note.trim());
+      notify(v.id, "Verification rejected", note.trim());
     } catch (e) { alert(e.message); }
   }
 

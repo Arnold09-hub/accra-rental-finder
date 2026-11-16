@@ -4,13 +4,15 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  deleteUser,
   signOut,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
 const AuthContext = createContext(null);
-// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }) {
@@ -35,8 +37,7 @@ export function AuthProvider({ children }) {
     signingUp.current = true;
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
-      const data = { name, email, role, createdAt: serverTimestamp() };
-      await setDoc(doc(db, "users", cred.user.uid), data);
+      await setDoc(doc(db, "users", cred.user.uid), { name, email, role, createdAt: serverTimestamp() });
       setProfile({ name, email, role });
     } finally {
       signingUp.current = false;
@@ -44,12 +45,34 @@ export function AuthProvider({ children }) {
   }
 
   const login = (email, password) => signInWithEmailAndPassword(auth, email, password);
-  const resetPassword = (email) => sendPasswordResetEmail(auth, email);
   const logout = () => signOut(auth);
-  
+  const resetPassword = (email) => sendPasswordResetEmail(auth, email);
+
+  // Re-checks the password first, so nothing is deleted if it's wrong.
+  async function deleteAccount(password) {
+    const u = auth.currentUser;
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, password));
+    const uid = u.uid;
+    const wipe = async (q) => {
+      const s = await getDocs(q);
+      await Promise.all(s.docs.map((d) => deleteDoc(d.ref)));
+    };
+    await wipe(collection(db, "users", uid, "saved"));
+    await wipe(query(collection(db, "inquiries"), where("tenantId", "==", uid)));
+    await wipe(query(collection(db, "inquiries"), where("ownerId", "==", uid)));
+    await wipe(query(collection(db, "notifications"), where("userId", "==", uid)));
+    if (profile?.role === "landlord") {
+      await wipe(query(collection(db, "listings"), where("ownerId", "==", uid)));
+      await deleteDoc(doc(db, "contacts", uid));
+      await deleteDoc(doc(db, "verifications", uid));
+      await deleteDoc(doc(db, "verified", uid));
+    }
+    await deleteDoc(doc(db, "users", uid));
+    await deleteUser(u);
+  }
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signup, login, resetPassword, logout }}>
+    <AuthContext.Provider value={{ user, profile, loading, signup, login, logout, resetPassword, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

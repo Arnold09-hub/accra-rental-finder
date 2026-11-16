@@ -6,6 +6,7 @@ import { AREAS, AMENITIES, cedi, mapsUrl, directionsUrl, score, listedByLabel, f
 import { videoSrc, videoThumb } from "../upload";
 import WhatsAppBtn from "../components/WhatsAppBtn";
 import Icon from "../components/Icon";
+import { notify } from "../notify";
 
 const REPORT_REASONS = ["Misleading information", "Scam or fraud", "Inappropriate content", "Other"];
 
@@ -78,6 +79,8 @@ export default function Tenant({ guest = false, onNeedAuth = () => {} }) {
         tenantId: uid, tenantName: profile.name, message: msg,
         reply: "", status: "new", createdAt: serverTimestamp(),
       });
+      notify(l.ownerId, "New inquiry", `${profile.name} asked about “${l.title}”`);
+      
       setTab("inq");
     } catch (e) { alert(e.message); }
   }
