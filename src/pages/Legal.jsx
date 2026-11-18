@@ -1,8 +1,8 @@
 import Icon from "../components/Icon";
 
-// Fill these in before launch
+
 const TEAM = "the Accra Rental Finder team";
-const EMAIL = "your-email@example.com";
+const EMAIL = "accrarentalfinder@gmail.com";   // real address
 const UPDATED = "November 2026";
 
 const TERMS = [
