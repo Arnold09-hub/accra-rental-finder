@@ -101,7 +101,13 @@ export default function Login({ startMode = "login", why = "", onBack }) {
 
         <p className="muted" style={{ textAlign: "center", margin: 0 }}>
           {mode === "login" && (<>
-            <button type="button" className="link" onClick={() => go("reset")}>Forgot password?</button>
+            <button type="button" className="link" onClick={() => go("reset")}>
+              {mode === "signup" && (
+  <small className="muted" style={{ textAlign: "center" }}>
+    By creating an account you agree to our <a href="#terms" target="_blank" rel="noopener">Terms</a> and <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. You must be 18 or older.
+  </small>
+)}
+              Forgot password?</button>
             {" · "}
             <button type="button" className="link" onClick={() => go("signup")}>Sign up</button>
           </>)}

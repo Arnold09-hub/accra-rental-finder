@@ -128,3 +128,8 @@ html, body { overflow-x: hidden; }
 .notif.unread { background: var(--soft); }
 .notif b { display: block; }
 button.danger { background: #b3261e; color: #fff; border-color: #b3261e; }
+.foot { text-align: center; padding: 24px 16px 32px; color: var(--muted); font-size: 13px; }
+.foot a { margin: 0 6px; }
+.legal h2 { font-size: 19px; margin-top: 22px; }
+.legal ul { padding-left: 20px; margin: 6px 0; }
+.legal li { margin: 4px 0; }
